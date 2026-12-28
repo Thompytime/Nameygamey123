@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Namey Gamey</title>
+<meta name="claude:search" content="Namey Gamey: A Wordle-style word game with 100 rounds. You see a name in another language and guess its English equivalent, with green, yellow and grey tiles. Styled like a name badge.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#dfe7f2;--card:#fff;--ink:#14213d;--badge:#c8102e;--key:#c3cfe0;--g:#2e7d32;--y:#b98900;--x:#6b7280;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a30;--card:#1b2845;--ink:#eef2fa;--key:#3a4a6e;--x:#4b5263;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a30;--card:#1b2845;--ink:#eef2fa;--key:#3a4a6e;--x:#4b5263;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;text-align:center}
+main{max-width:520px;margin:auto;padding:12px 8px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;margin-bottom:8px;font-size:.95rem}
+.brand{font-weight:900;color:var(--badge);letter-spacing:-0.01em}
+.badge{background:var(--badge);color:#fff;border-radius:16px;padding:8px 6px 6px}
+.badge p{margin:0 0 6px;font-weight:700}
+.badge h1{margin:0;background:var(--card);color:var(--ink);border-radius:6px;padding:14px 4px;font:700 2.3rem "Comic Sans MS","Marker Felt",cursive;overflow-wrap:anywhere}
+#grid{margin:12px 0;display:grid;gap:5px}
+.row{display:flex;gap:5px;justify-content:center}
+.t{width:min(46px,calc((100vw - 60px)/11));aspect-ratio:1;border:2px solid var(--key);background:var(--card);display:grid;place-items:center;font-weight:800;font-size:1.3rem;border-radius:5px}
+.g,.y,.x{color:#fff!important;border-color:transparent!important}
+.g{background:var(--g)!important}.y{background:var(--y)!important}.x{background:var(--x)!important}
+.k{display:flex;gap:4px;justify-content:center;margin-bottom:5px}
+button{font:inherit;font-weight:700;background:var(--key);color:var(--ink);border:0;border-radius:6px;cursor:pointer;padding:10px 14px}
+.k button{flex:1;max-width:44px;padding:13px 0}
+.k button.w{max-width:66px;flex:1.6}
+button:focus-visible{outline:3px solid var(--badge)}
+#msg{min-height:2.2em;margin:6px 0 4px;font-weight:600}
+#note{min-height:1.4em;margin:4px 0 8px;font-size:.95rem;opacity:.9}
+#actions{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
+#actions button.primary{background:var(--badge);color:#fff}
+#actions button.share-btn{background:var(--g);color:#fff}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <span id="round"></span>
+  <span class="brand">Namey Gamey</span>
+  <span id="score"></span>
+</header>
+<div class="badge">
+  <p>Hello, abroad my name is</p>
+  <h1 id="clue"></h1>
+  <p id="kind" style="margin:6px 0 0"></p>
+  <button id="say" style="margin-top:6px;background:#fff;color:#14213d">🔊 Hear the name</button>
+</div>
+<div id="grid"></div>
+<div id="msg" aria-live="polite"></div>
+<div id="actions" style="display:none">
+  <button id="next" class="primary">Next round</button>
+  <button id="share" class="share-btn">Share</button>
+</div>
+<div id="note" aria-live="polite"></div>
+<div id="kb"></div>
+<p>
+  <button id="hint">Show language</button>
+  <button id="skip">Give up</button>
+  <button id="reset">Restart</button>
+</p>
+</main>
+<script>
+const D=`James,Santiago,Spanish;John,Yahya,Arabic;William,Vilhjálmur,Icelandic;George,Jerzy,Polish;Peter,Boutros,Arabic;Paul,Bulus,Arabic;Stephen,Étienne,French;Charles,Teàrlach,Scottish Gaelic;Henry,Arrigo,Italian;Louis,Ludwig,German;Hugh,Aodh,Irish;Anthony,Andoni,Basque;Andrew,Ondřej,Czech;Joseph,Seosamh,Irish;Michael,Mihangel,Welsh;Lawrence,Vavřinec,Czech;Gregory,Grzegorz,Polish;Nicholas,Mikołaj,Polish;Matthew,Maitiú,Irish;Luke,Łukasz,Polish;Thomas,Tàmhas,Scottish Gaelic;David,Dafydd,Welsh;Edward,Duarte,Portuguese;Richard,Risteárd,Irish;Francis,Ferenc,Hungarian;Alexander,Iskander,Arabic;Jacob,Yaqub,Arabic;Abraham,Ibrahim,Arabic;Moses,Musa,Arabic;Solomon,Süleyman,Turkish;Elijah,Ilyas,Turkish;Jonah,Yunus,Arabic;Noah,Nuh,Arabic;Aaron,Harun,Arabic;Job,Ayyub,Arabic;Isaac,Ishaq,Arabic;Gabriel,Jibril,Arabic;Mary,Miren,Basque;Elizabeth,Erzsébet,Hungarian;Margaret,Małgorzata,Polish;Catherine,Kateryna,Ukrainian;Joan,Siobhán,Irish;Janet,Sinéad,Irish;Alice,Ailís,Irish;Helen,Ilona,Hungarian;Susan,Sawsan,Arabic;Eve,Hawa,Arabic;Isabel,Sibéal,Irish;Rose,Róisín,Irish;Bridget,Ffraid,Welsh;Lucy,Liùsaidh,Scottish Gaelic;Marjorie,Marsaili,Scottish Gaelic;Christopher,Krzysztof,Polish;Walter,Gautier,French;Ralph,Raoul,French;Roger,Ruggiero,Italian;Geoffrey,Sieffre,Welsh;Theodore,Fyodor,Russian;Eugene,Yevgeny,Russian;Basil,Vasily,Russian;Victoria,Buddug,Welsh;Vincent,Uinseann,Irish;Humphrey,Wmffre,Welsh;Gerard,Gellért,Hungarian;Ambrose,Emrys,Welsh;Augustine,Ágoston,Hungarian;Benedict,Benoît,French;Dennis,Dénes,Hungarian;Giles,Egidio,Italian;Jerome,Hieronymus,Latin;Clare,Chiara,Italian;Frederick,Bedřich,Czech;Matilda,Mechthild,German;Edmund,Éamon,Irish;Gerald,Gearóid,Irish;Maurice,Móric,Hungarian;Philip,Fülöp,Hungarian;Rebecca,Rifka,Yiddish;Deborah,Dvora,Hebrew;Samuel,Somhairle,Irish;Daniel,Deiniol,Welsh;Jeremiah,Yirmeyahu,Hebrew;Zachary,Zakariya,Arabic;Benjamin,Veniamin,Russian;Patrick,Pádraig,Irish;Hector,Eachann,Scottish Gaelic;Kenneth,Coinneach,Scottish Gaelic;Donald,Dòmhnall,Scottish Gaelic;Angus,Aonghas,Scottish Gaelic;Bernice,Bérénice,French;Cecilia,Síle,Irish;Winifred,Gwenffrewi,Welsh;Valentine,Bálint,Hungarian;Blaise,Balázs,Hungarian;Jasper,Gaspard,French;Louise,Ludovica,Italian;Florence,Fiorenza,Italian;Hope,Nadezhda,Russian;Faith,Vera,Russian;Sophia,Zsófia,Hungarian`.split(';').map(s=>s.split(','));
+const N=100,KEY='lit-names',$=i=>document.getElementById(i);
+let S={i:0,score:0,g:[]},cur='',done=false;
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const item=()=>D[(S.i*37)%N],ans=()=>item()[0].toUpperCase();
+
+/**
+ * Evaluate a guess against the answer using Wordle rules.
+ * Returns an array of 'g' (green), 'y' (yellow), 'x' (grey).
+ */
+function mark(g,a){
+  const r=Array(a.length).fill('x'),left={};
+  [...a].forEach((c,i)=>g[i]===c?r[i]='g':left[c]=(left[c]||0)+1);
+  [...g].forEach((c,i)=>{if(r[i]!=='g'&&left[c]){r[i]='y';left[c]--}});
+  return r;
+}
+
+/**
+ * Show or hide the dedicated #actions container cleanly.
+ */
+function updateActions(){
+  const actions=$('actions'),nextBtn=$('next'),shareBtn=$('share');
+  if(S.i>=N){
+    actions.style.display='flex';
+    nextBtn.style.display='none';
+    shareBtn.style.display='inline-block';
+  }else if(done){
+    actions.style.display='flex';
+    nextBtn.style.display='inline-block';
+    shareBtn.style.display='inline-block';
+  }else{
+    actions.style.display='none';
+  }
+}
+
+/**
+ * Render the game board, badge, header, keyboard, and actions bar.
+ */
+function draw(){
+  if(S.i>=N){
+    $('clue').textContent='Finished';
+    $('grid').innerHTML='';
+    $('round').textContent='100 of 100';
+    $('msg').textContent=`You got ${S.score} of 100.`;
+    $('score').textContent='';
+    updateActions();
+    return;
+  }
+  const a=ans(),rank={x:1,y:2,g:3},keys={};
+  $('round').textContent=`Round ${S.i+1} of ${N}`;
+  $('score').textContent=`Score ${S.score}`;
+  $('clue').textContent=item()[1];
+  const n=item()[0];
+  $('kind').textContent=['Faith','Hope','Rose','Victoria'].includes(n)?'Same meaning: a different word that means the same':['John','Hugh','Samuel','Hector','Marjorie'].includes(n)?'Traditional pairing: matched by custom, not a direct form':'Same name: one original, changed by language';
+  let h='';
+  for(let r=0;r<6;r++){
+    const w=S.g[r]||(r===S.g.length&&!done?cur:''),m=S.g[r]?mark(w,a):[];
+    h+='<div class="row">';
+    for(let c=0;c<a.length;c++){
+      const l=w[c]||'';
+      h+=`<div class="t ${m[c]||''}">${l}</div>`;
+      if(m[c]&&!(rank[keys[l]]>=rank[m[c]]))keys[l]=m[c];
+    }
+    h+='</div>';
+  }
+  $('grid').innerHTML=h;
+  document.querySelectorAll('#kb button').forEach(b=>b.className=(b.dataset.k.length>1?'w':keys[b.dataset.k]||''));
+  updateActions();
+}
+
+/**
+ * Check if the current round is finished (won or 6 guesses used).
+ */
+function check(){
+  const a=ans(),won=S.g.at(-1)===a;
+  done=won||S.g.length>=6;
+  if(done){
+    $('msg').textContent=`${won?'Correct.':'The answer was '+a+'.'} ${item()[1]} is ${item()[0]} (${item()[2]}).`;
+  }
+  updateActions();
+}
+
+/**
+ * Advance to the next round when the current round is finished.
+ */
+function next(){
+  if(!done)return;
+  S.i++;S.g=[];cur='';done=false;
+  $('msg').textContent=$('note').textContent='';
+  save();draw();
+}
+
+/**
+ * Detect whether dark mode is currently active for the Share grey square emoji.
+ */
+function isDarkMode(){
+  const t=document.documentElement.getAttribute('data-theme');
+  if(t==='dark')return true;
+  if(t==='light')return false;
+  return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+/**
+ * Build the Wordle-style share text for the current round or final summary.
+ */
+function buildShareText(){
+  const url='https://nameygamey123.vercel.app/';
+  if(S.i>=N){
+    return `Namey Gamey — Final Score: ${S.score}/${N}\n${url}`;
+  }
+  const a=ans();
+  const won=S.g.at(-1)===a;
+  const attempts=won?S.g.length:'X';
+  const grey=isDarkMode()?'⬛':'⬜';
+  const rows=S.g.map(w=>mark(w,a).map(c=>c==='g'?'🟩':c==='y'?'🟨':grey).join('')).join('\n');
+  return `Namey Gamey — Round ${S.i+1}/${N}\nScore: ${S.score} | ${attempts}/6\n${rows}\n${url}`;
+}
+
+/**
+ * Fallback clipboard copy using a temporary textarea for older browsers / iframes.
+ */
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.style.position='fixed';
+  ta.style.opacity='0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{
+    document.execCommand('copy');
+    $('note').textContent='Copied to clipboard!';
+  }catch(e){
+    $('note').textContent='Could not copy automatically.';
+  }
+  document.body.removeChild(ta);
+}
+
+/**
+ * Share the result via Web Share API, falling back to clipboard copy.
+ */
+function shareResult(){
+  const text=buildShareText();
+  if(navigator.share){
+    navigator.share({text}).catch(err=>{
+      if(err&&err.name==='AbortError')return;
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(()=>{$('note').textContent='Copied to clipboard!'}).catch(()=>fallbackCopy(text));
+      }else{
+        fallbackCopy(text);
+      }
+    });
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>{$('note').textContent='Copied to clipboard!'}).catch(()=>fallbackCopy(text));
+  }else{
+    fallbackCopy(text);
+  }
+}
+
+function press(k){
+  if(S.i>=N)return;
+  if(done){if(k==='ENTER')next();return}
+  $('msg').textContent=$('note').textContent='';
+  if(k==='⌫')cur=cur.slice(0,-1);
+  else if(k==='ENTER'){
+    if(cur.length<ans().length)$('msg').textContent=`The name has ${ans().length} letters.`;
+    else{S.g.push(cur);if(cur===ans())S.score++;cur='';save();check()}
+  }
+  else if(cur.length<ans().length)cur+=k;
+  draw();
+}
+
+$('next').onclick=next;
+$('share').onclick=shareResult;
+
+['QWERTYUIOP','ASDFGHJKL',['ENTER',...'ZXCVBNM','⌫']].forEach(row=>{
+  const d=document.createElement('div');
+  d.className='k';
+  [...row].forEach(k=>{
+    const b=document.createElement('button');
+    b.textContent=b.dataset.k=k;
+    b.onclick=()=>{press(k);b.blur()};
+    d.append(b);
+  });
+  $('kb').append(d);
+});
+
+document.onkeydown=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&e.target.tagName==='BUTTON'))return;
+  const k=e.key.toUpperCase();
+  if(/^[A-Z]$/.test(k))press(k);
+  else if(k==='ENTER')press(k);
+  else if(k==='BACKSPACE')press('⌫');
+};
+
+$('hint').onclick=()=>{if(S.i<N)$('note').textContent=`This one is ${item()[2]}.`};
+$('skip').onclick=()=>{
+  if(S.i>=N||done)return;
+  done=true;S.i++;
+  const[e,f,l]=D[((S.i-1)*37)%N];
+  S.g=[];cur='';done=false;
+  save();draw();
+  $('msg').textContent=`${f} was ${e} (${l}).`;
+  $('note').textContent='';
+};
+
+let armed=false;
+$('reset').onclick=()=>{
+  if(!armed){
+    armed=true;
+    $('reset').textContent='Tap again to wipe';
+    setTimeout(()=>{armed=false;$('reset').textContent='Restart'},3000);
+    return;
+  }
+  S={i:0,score:0,g:[]};cur='';done=false;armed=false;
+  $('reset').textContent='Restart';
+  $('msg').textContent=$('note').textContent='';
+  save();draw();
+};
+
+const L={Spanish:'es-ES',Arabic:'ar-SA',Icelandic:'is-IS',Polish:'pl-PL',French:'fr-FR','Scottish Gaelic':'gd-GB',Italian:'it-IT',German:'de-DE',Irish:'ga-IE',Basque:'eu-ES',Czech:'cs-CZ',Welsh:'cy-GB',Portuguese:'pt-PT',Hungarian:'hu-HU',Turkish:'tr-TR',Ukrainian:'uk-UA',Russian:'ru-RU',Latin:'la',Yiddish:'yi',Hebrew:'he-IL'};
+const NATIVE={Yahya:'يحيى',Boutros:'بطرس',Bulus:'بولس',Iskander:'إسكندر',Yaqub:'يعقوب',Ibrahim:'إبراهيم',Musa:'موسى',Yunus:'يونس',Nuh:'نوح',Harun:'هارون',Ayyub:'أيوب',Ishaq:'إسحاق',Jibril:'جبريل',Sawsan:'سوسن',Hawa:'حواء',Zakariya:'زكريا',Kateryna:'Катерина',Fyodor:'Фёдор',Yevgeny:'Евгений',Vasily:'Василий',Veniamin:'Вениамин',Nadezhda:'Надежда',Vera:'Вера',Dvora:'דבורה',Yirmeyahu:'ירמיהו',Rifka:'רבקה'};
+const synth=window.speechSynthesis;if(synth)synth.getVoices();
+$('say').onclick=()=>{
+  if(S.i>=N)return;
+  if(!synth){$('note').textContent='This browser can’t play speech.';return}
+  const[,f,l]=item(),code=L[l],pre=code.split('-')[0],vs=synth.getVoices(),v=vs.find(x=>x.lang.toLowerCase().split(/[-_]/)[0]===pre);
+  if(vs.length&&!v){$('note').textContent='No voice for this language on this device yet.';return}
+  const u=new SpeechSynthesisUtterance(NATIVE[f]||f);u.lang=code;if(v)u.voice=v;u.rate=.8;synth.cancel();synth.speak(u);
+};
+
+if(S.g.length)check();
+draw();
+</script>
+</body>
+</html>
